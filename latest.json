@@ -1,9 +1,9 @@
 {
-  "id": "good-1-f5d35be",
+  "id": "ship-s1-1-42e655b",
   "game": "template",
-  "tag": "good/1",
-  "commit": "f5d35be9fc73fbd3aac26cf814e4589975a416b4",
+  "tag": "ship/s1-1",
+  "commit": "42e655bb2153de856d46224930f8b50714d8e4ee",
   "engine": "1ddd742b2e8addbe95c00c3741507d8213a5807a",
-  "builtAt": 1797556465010,
+  "builtAt": 1797570590319,
   "mode": "view"
 }

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Play it: chat_makes_game</title>
+<meta name="description" content="The game Twitch chat is making live on twitch.tv/chatmakesgame, in your browser: the latest shipped build.">
+<style>
+/* The channel's palette (style/tokens.json). Self-contained: no fonts or files fetched besides the game. */
+:root{--void:#0B0A08;--screen:#13110D;--line:#5A4520;--amber:#FFB000;--paper:#F3E9D6;--sand:#B8AA90;--red:#FF5C6C;--cyan:#2EE6FF}
+html,body{margin:0;height:100%;background:var(--void);color:var(--paper);overflow:hidden;font:15px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+canvas{display:block;width:100vw;height:100vh}
+#bar{position:fixed;left:0;right:0;top:0;display:flex;gap:12px;align-items:center;padding:6px 12px;background:rgba(11,10,8,.82);border-bottom:1px solid var(--line);font-size:13px;color:var(--sand);pointer-events:none;white-space:nowrap;overflow:hidden}
+@media (max-width:760px){#mode{display:none}}
+#bar b{color:var(--amber);font-weight:600}
+#bar a{color:var(--cyan);pointer-events:auto}
+#bar .grow{flex:1}
+#line{position:fixed;left:12px;bottom:10px;pointer-events:none;color:var(--sand)}
+#line.err{color:var(--red)}
+#msg{display:none;position:fixed;inset:0;align-items:center;justify-content:center;background:var(--void)}
+#msg .card{max-width:34rem;margin:1rem;padding:1.5rem 1.75rem;border:1px solid var(--amber);background:var(--screen)}
+#msg h1{margin:0 0 .75rem;font-size:1.3rem;color:var(--amber)}
+#msg p{margin:.5rem 0;color:var(--paper)}
+#msg .small{color:var(--sand);font-size:.9em}
+#msg a{color:var(--cyan)}
+body.nogpu #msg{display:flex}
+body.nogpu canvas,body.nogpu #line{display:none}
+</style>
+</head>
+<body>
+<canvas id="bl"></canvas>
+<div id="bar"><b>&gt;chat_makes_game</b><span id="ver">latest build</span><span class="grow"></span><span id="mode">view only: controls arrive with the next engine update</span><a href="https://www.twitch.tv/chatmakesgame" target="_blank" rel="noopener">watch it being made</a></div>
+<div id="line">loading…</div>
+<div id="msg" role="alert"><div class="card">
+  <h1>Your browser can't run this game (no WebGPU)</h1>
+  <p>The game chat is building on <a href="https://www.twitch.tv/chatmakesgame" target="_blank" rel="noopener">twitch.tv/chatmakesgame</a> runs on WebGPU, and this browser doesn't offer it<span id="why"></span>.</p>
+  <p>Try a recent <b>Chrome</b> or <b>Edge</b> on a desktop or laptop, <b>Safari 26</b> or newer, or <b>Firefox</b> with WebGPU on.</p>
+  <p class="small">Nothing was downloaded or installed. The stream shows every change to the game as it happens.</p>
+</div></div>
+<script type="module">
+// The web play page (games/template/web, docs/web-play.md): bend_light's bl_web host on a full-window
+// canvas, with the channel's top bar and a clear message page when the browser has no usable WebGPU.
+// window.blStatus is the host's progress line ("frames N" or "error: ..."): the smoke test reads it.
+const line = document.getElementById("line");
+const show = (text, err) => { line.textContent = text; line.className = err ? "err" : ""; };
+const noGpu = (why) => {
+  window.blStatus = "error: no WebGPU (" + why + ")";
+  document.getElementById("why").textContent = " (" + why + ")";
+  document.body.classList.add("nogpu");
+};
+fetch("./version.json").then((r) => (r.ok ? r.json() : null)).then((v) => {
+  if (!v) return;
+  const ver = document.getElementById("ver");
+  ver.textContent = `${v.game} ${v.tag}`;
+  ver.title = `built ${new Date(v.builtAt).toLocaleString()} from ${v.commit}`;
+  if (v.mode === "play") document.getElementById("mode").textContent = "";
+}).catch(() => {});
+const adapter = navigator.gpu ? await navigator.gpu.requestAdapter().catch(() => null) : null;
+if (!navigator.gpu) noGpu("navigator.gpu is missing");
+else if (!adapter) noGpu("no WebGPU adapter: the GPU may be blocked or unsupported");
+else {
+  const { default: init } = await import("./bl_web.js");
+  try {
+    await init();
+  } catch (e) {
+    window.blStatus = "error: " + e;
+    show("The game failed to start: " + e, true);
+  }
+  const tick = () => {
+    const s = String(window.blStatus || "");
+    if (s.startsWith("frames")) { line.remove(); return; }
+    show(s, s.startsWith("error"));
+    if (!s.startsWith("error")) requestAnimationFrame(tick);
+  };
+  tick();
+}
+</script>
+</body>
+</html>
